@@ -9,9 +9,11 @@ using HeraApi.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Microsoft.EntityFrameworkCore.Migrations;
 using System.Security.Claims;
 using System.Text;
 
@@ -109,6 +111,7 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<HeraDbContext>();
+    await BootstrapExistingDatabaseAsync(dbContext);
     await dbContext.Database.MigrateAsync();
 }
 
@@ -228,4 +231,66 @@ static void EnsureSqliteDirectoryExists(string connectionString)
     {
         Directory.CreateDirectory(directory);
     }
+}
+
+static async Task BootstrapExistingDatabaseAsync(HeraDbContext dbContext)
+{
+    const string initialMigrationId = "20260608203551_InitialCreate";
+    const string productVersion = "10.0.0";
+
+    await using var connection = (SqliteConnection)dbContext.Database.GetDbConnection();
+    await connection.OpenAsync();
+
+    var historyExists = await TableExistsAsync(connection, "__EFMigrationsHistory");
+    if (historyExists)
+    {
+        return;
+    }
+
+    var usersExists = await TableExistsAsync(connection, "Users");
+    var syncRecordsExists = await TableExistsAsync(connection, "EncryptedSyncRecords");
+
+    if (!usersExists && !syncRecordsExists)
+    {
+        return;
+    }
+
+    if (!usersExists || !syncRecordsExists)
+    {
+        throw new InvalidOperationException(
+            "The existing SQLite database contains a partial pre-migration schema. " +
+            "Delete the database file or volume and let the app recreate it, or repair the schema manually before startup.");
+    }
+
+    await using var createHistoryCommand = connection.CreateCommand();
+    createHistoryCommand.CommandText = """
+        CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+            "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
+            "ProductVersion" TEXT NOT NULL
+        );
+        """;
+    await createHistoryCommand.ExecuteNonQueryAsync();
+
+    await using var insertHistoryCommand = connection.CreateCommand();
+    insertHistoryCommand.CommandText = """
+        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+        VALUES ($migrationId, $productVersion);
+        """;
+    insertHistoryCommand.Parameters.AddWithValue("$migrationId", initialMigrationId);
+    insertHistoryCommand.Parameters.AddWithValue("$productVersion", productVersion);
+    await insertHistoryCommand.ExecuteNonQueryAsync();
+}
+
+static async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName)
+{
+    await using var command = connection.CreateCommand();
+    command.CommandText = """
+        SELECT COUNT(*)
+        FROM "sqlite_master"
+        WHERE "name" = $tableName AND "type" = 'table';
+        """;
+    command.Parameters.AddWithValue("$tableName", tableName);
+
+    var result = (long)(await command.ExecuteScalarAsync() ?? 0L);
+    return result > 0;
 }
