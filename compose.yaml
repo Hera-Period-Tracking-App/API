@@ -1,0 +1,7 @@
+﻿services:
+  heraapi:
+    image: heraapi
+    build:
+      context: .
+      dockerfile: HeraApi/Dockerfile
+
