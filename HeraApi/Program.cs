@@ -2,6 +2,7 @@ using HeraApi.Data;
 using HeraApi.Contracts.Sync;
 using HeraApi.Contracts.Auth;
 using HeraApi.Configuration;
+using HeraApi.Middleware;
 using HeraApi.Repositories;
 using HeraApi.Services;
 using HeraApi.Models;
@@ -18,6 +19,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("Sqlite")
     ?? throw new InvalidOperationException("Connection string 'Sqlite' is not configured.");
+var allowedCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
 EnsureSqliteDirectoryExists(connectionString);
 
@@ -27,6 +29,24 @@ var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<Jw
 
 builder.Services.AddDbContext<HeraDbContext>(options =>
     options.UseSqlite(connectionString));
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ApiCors", policy =>
+    {
+        if (allowedCorsOrigins.Length == 0)
+        {
+            policy.AllowAnyOrigin()
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+
+            return;
+        }
+
+        policy.WithOrigins(allowedCorsOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -101,8 +121,11 @@ app.UseSwaggerUI(options =>
     options.RoutePrefix = "api-docs";
     options.SwaggerEndpoint("/api-docs/v1/openapi.json", "HeraApi v1");
 });
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseCors("ApiCors");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<AuthorizationResponseMiddleware>();
 
 app.MapGet("/", () => Results.Ok(new
 {
@@ -124,15 +147,8 @@ app.MapGet("/api/database/ping", async (DatabaseInfoService databaseInfoService,
 
 app.MapPost("/api/auth/signup", async (SignupRequest request, IAuthService authService, CancellationToken cancellationToken) =>
 {
-    try
-    {
-        var result = await authService.SignupAsync(request, cancellationToken);
-        return Results.Ok(result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
+    var result = await authService.SignupAsync(request, cancellationToken);
+    return Results.Ok(result);
 })
 .WithName("Signup")
 .WithSummary("Create a sync account")
@@ -140,17 +156,10 @@ app.MapPost("/api/auth/signup", async (SignupRequest request, IAuthService authS
 
 app.MapPost("/api/auth/login", async (LoginRequest request, IAuthService authService, CancellationToken cancellationToken) =>
 {
-    try
-    {
-        var result = await authService.LoginAsync(request, cancellationToken);
-        return result is null
-            ? Results.Unauthorized()
-            : Results.Ok(result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
+    var result = await authService.LoginAsync(request, cancellationToken);
+    return result is null
+        ? Results.Unauthorized()
+        : Results.Ok(result);
 })
 .WithName("Login")
 .WithSummary("Log in to a sync account")
@@ -164,15 +173,8 @@ app.MapGet("/api/sync", async (ClaimsPrincipal user, string? cursor, string? dev
         return Results.Unauthorized();
     }
 
-    try
-    {
-        var result = await encryptedSyncService.GetAsync(userId, cursor, deviceId, cancellationToken);
-        return Results.Ok(result);
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
+    var result = await encryptedSyncService.GetAsync(userId, cursor, deviceId, cancellationToken);
+    return Results.Ok(result);
 })
 .RequireAuthorization()
 .WithName("PullSyncChanges")
