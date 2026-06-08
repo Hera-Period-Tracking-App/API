@@ -132,6 +132,7 @@ Use the Swagger `Authorize` button with the JWT returned by signup or login to t
 ### Prerequisites
 
 - .NET 10 SDK
+- `dotnet-ef` tool
 
 ### Run locally
 
@@ -144,6 +145,24 @@ Default local SQLite connection string:
 ```text
 Data Source=hera.db
 ```
+
+The app applies EF Core migrations automatically on startup with `Database.Migrate()`.
+
+### Migrations
+
+Create a new migration after changing the EF Core model:
+
+```bash
+dotnet ef migrations add <MigrationName> --project HeraApi/HeraApi.csproj --startup-project HeraApi/HeraApi.csproj
+```
+
+Apply migrations manually:
+
+```bash
+dotnet ef database update --project HeraApi/HeraApi.csproj --startup-project HeraApi/HeraApi.csproj
+```
+
+The initial migration already exists under `HeraApi/Migrations`.
 
 ### JWT Settings
 
@@ -176,14 +195,14 @@ The container uses:
 
 ## Important Note About Schema Changes
 
-The app currently uses `Database.EnsureCreated()` on startup.
+The app now uses EF Core migrations on startup instead of `EnsureCreated()`.
 
 That means:
 
-- a brand new database file will be created automatically
-- existing SQLite files are not migrated automatically when the schema changes
+- a brand new database file will be created and migrated automatically
+- existing databases can be upgraded through migrations instead of being recreated
 
-If you already have an older `hera.db` or Docker volume from a previous schema version, you may need to recreate it manually.
+If you already have a database created from an older pre-migration version of the project, you may still need to recreate it once so the migration history starts from a clean state.
 
 ## Project Structure
 
@@ -199,4 +218,3 @@ If you already have an older `hera.db` or Docker volume from a previous schema v
   data access
 - `HeraApi/Services`
   auth, sync, diagnostics, and shared logic
-
