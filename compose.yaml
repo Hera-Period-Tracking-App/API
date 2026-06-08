@@ -1,7 +1,15 @@
-﻿services:
+services:
   heraapi:
     image: heraapi
     build:
       context: .
       dockerfile: HeraApi/Dockerfile
+    environment:
+      ConnectionStrings__Sqlite: Data Source=/app/data/hera.db
+    ports:
+      - "8080:8080"
+    volumes:
+      - sqlite-data:/app/data
 
+volumes:
+  sqlite-data:
