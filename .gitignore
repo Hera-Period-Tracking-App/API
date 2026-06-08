@@ -1,5 +1,19 @@
 bin/
 obj/
 /packages/
+
+# IDEs
+.idea/
+.vs/
+.vscode/
 riderModule.iml
 /_ReSharper.Caches/
+
+# User-specific files
+*.user
+*.suo
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
