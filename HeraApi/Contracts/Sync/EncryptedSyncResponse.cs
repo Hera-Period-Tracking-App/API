@@ -1,5 +1,7 @@
 namespace HeraApi.Contracts.Sync;
 
 public sealed record EncryptedSyncResponse(
-    int SavedItemCount,
-    DateTime ReceivedAtUtc);
+    int AppliedItemCount,
+    int IgnoredItemCount,
+    int ConflictItemCount,
+    string NextCursor);

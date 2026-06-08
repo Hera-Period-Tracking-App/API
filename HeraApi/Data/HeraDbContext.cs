@@ -45,10 +45,13 @@ public sealed class HeraDbContext(DbContextOptions<HeraDbContext> options) : DbC
             entity.Property(x => x.EntityId).HasColumnName("entity_id");
             entity.Property(x => x.Ciphertext)
                 .HasColumnName("ciphertext")
-                .HasColumnType("text")
-                .IsRequired();
+                .HasColumnType("text");
+            entity.Property(x => x.IsDeleted).HasColumnName("is_deleted");
             entity.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
             entity.Property(x => x.ReceivedAtUtc).HasColumnName("received_at_utc");
+            entity.Property(x => x.OriginDeviceId)
+                .HasColumnName("origin_device_id")
+                .HasMaxLength(128);
 
             entity.HasOne(x => x.User)
                 .WithMany()

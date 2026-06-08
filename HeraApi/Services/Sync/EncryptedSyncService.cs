@@ -12,9 +12,52 @@ public sealed class EncryptedSyncService(
     {
         var receivedAtUtc = clock.UtcNow;
         var items = encryptedSyncRequestMapper.Map(request);
+        var result = await encryptedSyncRepository.UpsertAsync(userId, request.DeviceId, items, receivedAtUtc, cancellationToken);
 
-        await encryptedSyncRepository.UpsertAsync(userId, items, receivedAtUtc, cancellationToken);
+        var nextCursor = BuildCursor(receivedAtUtc, int.MaxValue);
+        return new EncryptedSyncResponse(result.AppliedItemCount, result.IgnoredItemCount, result.ConflictItemCount, nextCursor);
+    }
 
-        return new EncryptedSyncResponse(items.Count, receivedAtUtc);
+    public async Task<EncryptedSyncPullResponse> GetAsync(int userId, string? cursor, string? deviceId, CancellationToken cancellationToken)
+    {
+        var parsedCursor = ParseCursor(cursor);
+        var records = await encryptedSyncRepository.GetChangesAsync(
+            userId,
+            parsedCursor?.ReceivedAtUtc,
+            parsedCursor?.RecordId,
+            deviceId,
+            cancellationToken);
+
+        string? nextCursor = null;
+        if (records.Count > 0)
+        {
+            var lastRecord = records[^1];
+            nextCursor = BuildCursor(lastRecord.ReceivedAtUtc, lastRecord.Id);
+        }
+
+        return encryptedSyncRequestMapper.Map(records, nextCursor);
+    }
+
+    private static string BuildCursor(DateTime receivedAtUtc, int recordId)
+    {
+        return $"{receivedAtUtc.Ticks}:{recordId}";
+    }
+
+    private static (DateTime ReceivedAtUtc, int RecordId)? ParseCursor(string? cursor)
+    {
+        if (string.IsNullOrWhiteSpace(cursor))
+        {
+            return null;
+        }
+
+        var parts = cursor.Split(':', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 ||
+            !long.TryParse(parts[0], out var ticks) ||
+            !int.TryParse(parts[1], out var recordId))
+        {
+            throw new InvalidOperationException("Invalid sync cursor.");
+        }
+
+        return (new DateTime(ticks, DateTimeKind.Utc), recordId);
     }
 }
