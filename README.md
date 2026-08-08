@@ -193,6 +193,16 @@ The container uses:
 - SQLite file path: `/app/data/hera.db`
 - named volume: `sqlite-data`
 
+### SQLite browser
+
+The optional, read-only SQLite browser is available only on the local machine. Start it with:
+
+```bash
+docker compose --profile tools up -d sqlite-web
+```
+
+Then open `http://localhost:8081`. It shares the API's database volume but cannot modify the database.
+
 ## Important Note About Schema Changes
 
 The app now uses EF Core migrations on startup instead of `EnsureCreated()`.

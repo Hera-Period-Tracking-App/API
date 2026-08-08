@@ -11,5 +11,16 @@ services:
     volumes:
       - sqlite-data:/app/data
 
+  sqlite-web:
+    image: ghcr.io/coleifer/sqlite-web:latest
+    profiles: [tools]
+    depends_on:
+      - heraapi
+    command: /data/hera.db --read-only --host=0.0.0.0
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - sqlite-data:/data:ro
+
 volumes:
   sqlite-data:
