@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -15,12 +16,11 @@ namespace HeraApi.Migrations
                 name: "Users",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    email = table.Column<string>(type: "TEXT", maxLength: 320, nullable: false),
-                    password_hash = table.Column<string>(type: "text", nullable: false),
-                    created_at_utc = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    updated_at_utc = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    email = table.Column<string>(type: "character varying(320)", maxLength: 320, nullable: false),
+                    password_hash = table.Column<string>(type: "text", maxLength: 512, nullable: false),
+                    created_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    updated_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -31,16 +31,16 @@ namespace HeraApi.Migrations
                 name: "EncryptedSyncRecords",
                 columns: table => new
                 {
-                    id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    user_id = table.Column<int>(type: "INTEGER", nullable: false),
-                    entity_type = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
-                    entity_id = table.Column<int>(type: "INTEGER", nullable: false),
+                    id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    user_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    entity_type = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    entity_id = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                     ciphertext = table.Column<string>(type: "text", nullable: true),
-                    is_deleted = table.Column<bool>(type: "INTEGER", nullable: false),
-                    updated_at_utc = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    received_at_utc = table.Column<DateTime>(type: "TEXT", nullable: false),
-                    origin_device_id = table.Column<string>(type: "TEXT", maxLength: 128, nullable: true)
+                    is_deleted = table.Column<bool>(type: "boolean", nullable: false),
+                    updated_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    received_at_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    origin_device_id = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true)
                 },
                 constraints: table =>
                 {

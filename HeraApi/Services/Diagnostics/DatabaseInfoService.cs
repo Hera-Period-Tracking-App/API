@@ -14,23 +14,21 @@ public sealed class DatabaseInfoService(HeraDbContext dbContext)
         {
             var connection = dbContext.Database.GetDbConnection();
             await using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT sqlite_version(), datetime('now')
-                """;
+            command.CommandText = "SELECT CURRENT_TIMESTAMP";
 
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
             if (!await reader.ReadAsync(cancellationToken))
             {
-                throw new InvalidOperationException("The SQLite database returned no rows.");
+                throw new InvalidOperationException("The database returned no rows.");
             }
 
             return new DatabasePingResponse(
                 "connected",
                 connection.Database,
-                "sqlite",
-                reader.GetString(0),
-                DateTime.Parse(reader.GetString(1)));
+                dbContext.Database.ProviderName ?? "unknown",
+                connection.ServerVersion,
+                reader.GetFieldValue<DateTime>(0));
         }
         finally
         {

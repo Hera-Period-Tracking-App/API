@@ -15,6 +15,9 @@ public sealed class ExceptionHandlingMiddleware(
         }
         catch (InvalidOperationException exception)
         {
+            // Log bad request details so callers can diagnose invalid input / validation errors
+            logger.LogWarning(exception, "Bad request for {Method} {Path}: {Message}", context.Request.Method, context.Request.Path, exception.Message);
+
             await WriteProblemDetailsAsync(context, StatusCodes.Status400BadRequest, exception.Message);
         }
         catch (Exception exception)

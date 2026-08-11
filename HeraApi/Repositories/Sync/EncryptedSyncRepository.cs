@@ -8,7 +8,7 @@ namespace HeraApi.Repositories;
 public sealed class EncryptedSyncRepository(HeraDbContext dbContext) : IEncryptedSyncRepository
 {
     public async Task<SyncWriteResult> UpsertAsync(
-        int userId,
+        string userId,
         string? deviceId,
         IReadOnlyCollection<EncryptedSyncItem> items,
         DateTime receivedAtUtc,
@@ -79,7 +79,7 @@ public sealed class EncryptedSyncRepository(HeraDbContext dbContext) : IEncrypte
     }
 
     public async Task<IReadOnlyList<EncryptedSyncRecord>> GetChangesAsync(
-        int userId,
+        string userId,
         DateTime? cursorReceivedAtUtc,
         int? cursorRecordId,
         string? excludedDeviceId,

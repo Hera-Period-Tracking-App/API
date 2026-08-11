@@ -6,14 +6,14 @@ namespace HeraApi.Repositories;
 public interface IEncryptedSyncRepository
 {
     Task<SyncWriteResult> UpsertAsync(
-        int userId,
+        string userId,
         string? deviceId,
         IReadOnlyCollection<EncryptedSyncItem> items,
         DateTime receivedAtUtc,
         CancellationToken cancellationToken);
 
     Task<IReadOnlyList<EncryptedSyncRecord>> GetChangesAsync(
-        int userId,
+        string userId,
         DateTime? cursorReceivedAtUtc,
         int? cursorRecordId,
         string? excludedDeviceId,

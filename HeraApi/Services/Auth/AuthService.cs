@@ -25,6 +25,7 @@ public sealed class AuthService(
         var now = clock.UtcNow;
         var user = new User
         {
+            Id = Guid.NewGuid().ToString("N"),
             Email = normalizedEmail,
             CreatedAtUtc = now,
             UpdatedAtUtc = now
@@ -34,7 +35,13 @@ public sealed class AuthService(
         await userRepository.AddAsync(user, cancellationToken);
 
         var token = tokenService.CreateToken(user);
-        return new AuthResponse(token.AccessToken, token.ExpiresAtUtc, user.Id, user.Email);
+        return new AuthResponse
+        {
+            AccessToken = token.AccessToken,
+            ExpiresAtUtc = token.ExpiresAtUtc,
+            UserId = user.Id,
+            Email = user.Email
+        };
     }
 
     public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -55,21 +62,117 @@ public sealed class AuthService(
         }
 
         var token = tokenService.CreateToken(user);
-        return new AuthResponse(token.AccessToken, token.ExpiresAtUtc, user.Id, user.Email);
+        return new AuthResponse
+        {
+            AccessToken = token.AccessToken,
+            ExpiresAtUtc = token.ExpiresAtUtc,
+            UserId = user.Id,
+            Email = user.Email
+        };
+    }
+
+    public async Task<AuthResponse> UpdateAccountAsync(string userId, UpdateAccountRequest request, CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetByIdAsync(userId, cancellationToken)
+            ?? throw new InvalidOperationException("User account was not found.");
+
+        RequirePassword(request.CurrentPassword, "Current password is required.");
+
+        var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            throw new InvalidOperationException("The current password is incorrect.");
+        }
+
+        var hasEmailChange = !string.IsNullOrWhiteSpace(request.Email);
+        var hasPasswordChange = !string.IsNullOrWhiteSpace(request.NewPassword);
+
+        if (!hasEmailChange && !hasPasswordChange)
+        {
+            throw new InvalidOperationException("Provide a new email or a new password.");
+        }
+
+        if (hasEmailChange)
+        {
+            var normalizedEmail = NormalizeEmail(request.Email!);
+            ValidateEmail(normalizedEmail);
+
+            if (!string.Equals(user.Email, normalizedEmail, StringComparison.Ordinal))
+            {
+                var existingUser = await userRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
+                if (existingUser is not null && !string.Equals(existingUser.Id, user.Id, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("A user with this email already exists.");
+                }
+
+                user.Email = normalizedEmail;
+            }
+        }
+
+        if (hasPasswordChange)
+        {
+            ValidatePassword(request.NewPassword!);
+            user.PasswordHash = passwordHasher.HashPassword(user, request.NewPassword!);
+        }
+
+        user.UpdatedAtUtc = clock.UtcNow;
+        await userRepository.UpdateAsync(user, cancellationToken);
+
+        var token = tokenService.CreateToken(user);
+        return new AuthResponse
+        {
+            AccessToken = token.AccessToken,
+            ExpiresAtUtc = token.ExpiresAtUtc,
+            UserId = user.Id,
+            Email = user.Email
+        };
+    }
+
+    public async Task DeleteAccountAsync(string userId, DeleteAccountRequest request, CancellationToken cancellationToken)
+    {
+        var user = await userRepository.GetByIdAsync(userId, cancellationToken)
+            ?? throw new InvalidOperationException("User account was not found.");
+
+        RequirePassword(request.CurrentPassword, "Current password is required.");
+
+        var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            throw new InvalidOperationException("The current password is incorrect.");
+        }
+
+        await userRepository.DeleteAsync(user, cancellationToken);
     }
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
     private static void ValidateCredentials(string email, string password)
     {
+        ValidateEmail(email);
+        ValidatePassword(password);
+    }
+
+    private static void ValidateEmail(string email)
+    {
         if (string.IsNullOrWhiteSpace(email))
         {
             throw new InvalidOperationException("Email is required.");
         }
+    }
 
+    private static void ValidatePassword(string password)
+    {
         if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
         {
             throw new InvalidOperationException("Password must be at least 8 characters long.");
+        }
+    }
+
+    private static void RequirePassword(string password, string message)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            throw new InvalidOperationException(message);
         }
     }
 }

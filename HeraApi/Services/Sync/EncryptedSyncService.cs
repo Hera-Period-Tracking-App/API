@@ -8,7 +8,7 @@ public sealed class EncryptedSyncService(
     IEncryptedSyncRequestMapper encryptedSyncRequestMapper,
     IClock clock) : IEncryptedSyncService
 {
-    public async Task<EncryptedSyncResponse> SaveAsync(int userId, EncryptedSyncRequest request, CancellationToken cancellationToken)
+    public async Task<EncryptedSyncResponse> SaveAsync(string userId, EncryptedSyncRequest request, CancellationToken cancellationToken)
     {
         var receivedAtUtc = clock.UtcNow;
         var items = encryptedSyncRequestMapper.Map(request);
@@ -18,7 +18,7 @@ public sealed class EncryptedSyncService(
         return new EncryptedSyncResponse(result.AppliedItemCount, result.IgnoredItemCount, result.ConflictItemCount, nextCursor);
     }
 
-    public async Task<EncryptedSyncPullResponse> GetAsync(int userId, string? cursor, string? deviceId, CancellationToken cancellationToken)
+    public async Task<EncryptedSyncPullResponse> GetAsync(string userId, string? cursor, string? deviceId, CancellationToken cancellationToken)
     {
         var parsedCursor = ParseCursor(cursor);
         var records = await encryptedSyncRepository.GetChangesAsync(

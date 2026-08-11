@@ -4,6 +4,6 @@ namespace HeraApi.Services;
 
 public interface IEncryptedSyncService
 {
-    Task<EncryptedSyncResponse> SaveAsync(int userId, EncryptedSyncRequest request, CancellationToken cancellationToken);
-    Task<EncryptedSyncPullResponse> GetAsync(int userId, string? cursor, string? deviceId, CancellationToken cancellationToken);
+    Task<EncryptedSyncResponse> SaveAsync(string userId, EncryptedSyncRequest request, CancellationToken cancellationToken);
+    Task<EncryptedSyncPullResponse> GetAsync(string userId, string? cursor, string? deviceId, CancellationToken cancellationToken);
 }

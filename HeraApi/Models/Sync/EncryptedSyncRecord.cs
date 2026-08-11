@@ -1,11 +1,12 @@
+
 namespace HeraApi.Models;
 
 public sealed class EncryptedSyncRecord
 {
     public int Id { get; set; }
-    public int UserId { get; set; }
+    public string UserId { get; set; } = string.Empty;
     public string EntityType { get; set; } = string.Empty;
-    public int EntityId { get; set; }
+    public string EntityId { get; set; } = string.Empty;
     public string? Ciphertext { get; set; }
     public bool IsDeleted { get; set; }
     public DateTime UpdatedAtUtc { get; set; }

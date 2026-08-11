@@ -7,7 +7,7 @@ public sealed class EncryptedSyncRequestMapper : IEncryptedSyncRequestMapper
 {
     public IReadOnlyCollection<EncryptedSyncItem> Map(EncryptedSyncRequest request)
     {
-        var items = new Dictionary<(string EntityType, int EntityId), EncryptedSyncItem>();
+        var items = new Dictionary<(string EntityType, string EntityId), EncryptedSyncItem>();
 
         AddItems(items, "UserSettings", request.UserSettings);
         AddItems(items, "Cycle", request.Cycles);
@@ -54,20 +54,28 @@ public sealed class EncryptedSyncRequestMapper : IEncryptedSyncRequestMapper
     }
 
     private static void AddItems(
-        IDictionary<(string EntityType, int EntityId), EncryptedSyncItem> target,
+        IDictionary<(string EntityType, string EntityId), EncryptedSyncItem> target,
         string entityType,
         IEnumerable<EncryptedEntitySyncItem> source)
     {
         foreach (var item in source)
         {
+            var entityId = item.Id?.Trim();
+
+            // Validate incoming item to provide a helpful 400 when the client sends malformed data
+            if (string.IsNullOrWhiteSpace(entityId))
+            {
+                throw new InvalidOperationException($"Invalid item id for {entityType}: '{item.Id}'");
+            }
+
             var normalizedItem = new EncryptedSyncItem(
                 entityType,
-                item.Id,
+                entityId,
                 item.Ciphertext,
                 item.UpdatedAtUtc,
                 item.IsDeleted);
 
-            var key = (entityType, item.Id);
+            var key = (entityType, entityId);
             if (!target.TryGetValue(key, out var existingItem) ||
                 normalizedItem.UpdatedAtUtc >= existingItem.UpdatedAtUtc)
             {
